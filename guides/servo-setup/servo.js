@@ -1,5 +1,5 @@
 // The servo setup page: a Web Serial link to an AIM drive, the scan, the register read, the
-// OpenValence preset and the baud change.
+// OpenValence and OSSM stock presets and the baud change.
 // Constraints:
 // - Writes go through w(), which refuses any register outside WRITABLE and 0x0A = 0 (Modbus
 //   control at power-on). 0x00 is written only inside the save gate, the baud sequence and the
@@ -23,13 +23,19 @@ const BAUDS = [19200, 115200, 38400, 9600];
 const TARGET_BAUD = 115200, BAUD_CODE = 803;
 // aim_program.py TARGET: the machine's drive settings, written only when the visitor ticks them.
 const TUNING = { 0x02: 2000, 0x03: 60000, 0x04: 495, 0x05: 3000, 0x06: 10, 0x07: 3000, 0x08: 3900, 0x09: 1, 0x0A: 4, 0x0B: 1, 0x18: 600, 0x19: 2 };
-const WRITABLE = new Set([0x00, 0x01, 0x14, ...Object.keys(TUNING).map(Number)]);
+// OSSM stock: the "OSSM Standard" fields of R+D's Gold Motor Programming tool (KinkyMakers/OSSM-hardware,
+// Hardware/Servo Tools/Gold Motor/GMP/script.js, reset_defaults), minus the gate's 0x00/0x01/0x14 and the
+// read-only or unwritten 0x0E and 0x15. Change it there first, then here.
+const STOCK = { 0x02: 1500, 0x03: 50000, 0x04: 495, 0x05: 3000, 0x06: 10, 0x07: 3000, 0x08: 3900, 0x09: 1, 0x0A: 32768, 0x0B: 800, 0x18: 600, 0x19: 0 };
+const WRITABLE = new Set([0x00, 0x01, 0x14, ...Object.keys(TUNING).map(Number), ...Object.keys(STOCK).map(Number)]);
+const stock = () => $('preset-stock').checked;
 // The preset: A/B quadrature, gear 4/1 (the scale the firmware's 208.6 steps/mm assumes), and 0x07's
 // ones digit even (alarm output normally open), the visitor's gain kept. With 0x00 = 0 and 0x01
 // nonzero it is what the Flagship firmware's drive-link probe passes (Nucleus AimDrive.h judgeMap,
 // docs/board-map.md drive link).
 const evenKp = (v) => (v % 2 ? v - (v % 10) : v);
 function targets() {
+  if (stock()) return { ...STOCK };
   const t = { 0x19: 2, 0x0A: TUNING[0x0A], 0x0B: TUNING[0x0B] };
   if (raw[0x07] !== undefined) t[0x07] = evenKp(raw[0x07]);
   return $('tuning').checked ? { ...t, ...TUNING } : t;
@@ -304,13 +310,13 @@ const work = () => diff().length > 0 || needOn() || needRelease();
 function ready() {
   const r = raw || {};
   const rows = [
-    [r[0x15] === 1, `0x15 address reads ${r[0x15] ?? 'nothing'}; the firmware talks to address 1`],
+    [r[0x15] === 1, `0x15 address reads ${r[0x15] ?? 'nothing'}; ${stock() ? "R+D's tool" : 'the firmware'} talks to address 1`],
     [r[0x00] === 0, `0x00 Modbus control ${r[0x00] ?? '?'}: must be 0, or the motor ignores the pulse input`],
     [r[0x01] !== undefined && r[0x01] !== 0, `0x01 output enable ${r[0x01] ?? '?'}: must not be 0`],
     [r[0x19] === 2, `0x19 input mode ${r[0x19] ?? '?'}: must be 2, A/B quadrature`],
     [r[0x07] !== undefined && r[0x07] % 2 === 0, `0x07 position loop gain ${r[0x07] ?? '?'}: must be even, alarm output normally open`],
     [r[0x12] !== undefined && r[0x12] <= 100, `0x12 temperature ${r[0x12] ?? '?'}: 100 or less, else this is not the AIM map`],
-  ];
+  ].filter((_, i) => !stock() || i < 3 || i === 5);
   const ul = $('ready');
   ul.replaceChildren();
   for (const [ok, text] of rows) {
@@ -319,7 +325,7 @@ function ready() {
     if (!ok) li.className = 'bad';
     ul.append(li);
   }
-  if (r[0x0A] !== undefined && (r[0x0A] !== 4 || r[0x0B] !== 1)) {
+  if (!stock() && r[0x0A] !== undefined && (r[0x0A] !== 4 || r[0x0B] !== 1)) {
     const li = document.createElement('li');
     li.textContent = `note  0x0A/0x0B gear ${r[0x0A]}/${r[0x0B]}: the firmware's scale assumes 4/1, 8192 counts per turn (the preset writes it)`;
     ul.append(li);
@@ -330,7 +336,7 @@ function ready() {
 function renderDiff() {
   const d = diff(), body = $('diff').tBodies[0];
   body.replaceChildren();
-  const rows = d.map(([a, v]) => [a, v, a === 0x07 && !$('tuning').checked ? 'ones digit even: alarm output normally open' : WHY[a]]);
+  const rows = d.map(([a, v]) => [a, v, stock() ? 'OSSM stock' : a === 0x07 && !$('tuning').checked ? 'ones digit even: alarm output normally open' : WHY[a]]);
   if (raw && needOn()) rows.push([0x01, 1, 'output on, written last']);
   if (raw && needRelease()) rows.push([0x00, 0, 'released: 506, then 0']);
   for (const [a, v, why] of rows) {
@@ -470,7 +476,7 @@ async function check() {
   await readAll();
   $('baud-now').textContent = baudNow();
   const d = diff(), ok = ready();
-  if (ok && !d.length) say('check-state', `Ready for OpenValence: ${f.baud} baud, address ${f.addr}, every check passes and the preset holds.`, 'good');
+  if (ok && !d.length) say('check-state', stock() ? `OSSM stock set: ${f.baud} baud, address ${f.addr}, every check passes and the stock values held.` : `Ready for OpenValence: ${f.baud} baud, address ${f.addr}, every check passes and the preset holds.`, 'good');
   else say('check-state', `Not ready: ${d.length ? d.map(([a, v]) => `${h2x(a)} reads ${raw[a]}, preset ${v}`).join('; ') + '. If the preset values reverted, the save did not hold. ' : ''}See the failed lines; copy the log for support.`, 'bad');
 }
 
@@ -495,6 +501,7 @@ if (!('serial' in navigator)) {
   $('check').addEventListener('click', () => run(check, 'check-state'));
   for (const id of ['ack-apply', 'ack-baud']) $(id).addEventListener('change', refresh);
   $('tuning').addEventListener('change', () => { if (raw) renderDiff(); refresh(); });
+  for (const el of document.querySelectorAll('input[name=preset]')) el.addEventListener('change', () => { $('tuning').disabled = stock(); if (raw) renderDiff(); refresh(); });
   navigator.serial.addEventListener('disconnect', (e) => {
     if (e.target !== port) return;
     log('adapter unplugged');

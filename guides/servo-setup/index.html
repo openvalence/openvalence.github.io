@@ -202,9 +202,14 @@ pre.log { max-width: none; height: 22rem; overflow: auto; margin: 0; font: 400 .
   </section>
 
   <section class="tool" aria-labelledby="s-preset">
-    <h2 id="s-preset">OpenValence preset<a class="hl" href="#s-preset" aria-label="Copy link to this section"></a></h2>
-    <p>What the firmware's A/B output needs: input mode 0x19 = 2 (A/B quadrature), position loop gain 0x07 even (alarm output normally open; your gain is kept, an odd ones digit becomes 0), output on (0x01 not 0) and Modbus control off (0x00 = 0). It also writes gear 4/1 (0x0A, 0x0B): 8192 counts per motor turn, the scale the firmware's 208.6 steps per millimeter assumes, so any other ratio moves the carriage the wrong distance. Only registers that differ are written.</p>
-    <label class="ack"><input type="checkbox" id="tuning"><span>Also write the machine's motor settings: speed limit 2000 rpm and the gains from the bench ladder on a loaded 60AIM40F at 36 V.</span></label>
+    <h2 id="s-preset">Preset<a class="hl" href="#s-preset" aria-label="Copy link to this section"></a></h2>
+    <div role="radiogroup" aria-label="Preset">
+      <label class="ack"><input type="radio" name="preset" id="preset-ov" value="ov" checked><span><b>OpenValence</b>: for Nucleus on the Flagship, A/B quadrature input.</span></label>
+      <label class="ack"><input type="radio" name="preset" id="preset-stock" value="stock"><span><b>OSSM stock</b>: the OSSM Standard values from R+D's Gold Motor Programming tool.</span></label>
+    </div>
+    <p>OSSM stock writes the values that tool's "Reset fields to OSSM Standard" fills in: gear 32768/800 (800 steps per revolution), input mode 0x19 = 0, speed limit 1500 rpm and acceleration 50000. The table below lists every register it changes, the loop gains and 60 % hold included. It changes no baud rate. R+D's tool connects at 19200 baud only: a motor changed to 115200 above stays at 115200.</p>
+    <p>OpenValence writes what the firmware's A/B output needs: input mode 0x19 = 2 (A/B quadrature), position loop gain 0x07 even (alarm output normally open; your gain is kept, an odd ones digit becomes 0), output on (0x01 not 0) and Modbus control off (0x00 = 0). It also writes gear 4/1 (0x0A, 0x0B): 8192 counts per motor turn, the scale the firmware's 208.6 steps per millimeter assumes, so any other ratio moves the carriage the wrong distance. Only registers that differ are written.</p>
+    <label class="ack"><input type="checkbox" id="tuning"><span>OpenValence only. Also write the machine's motor settings: speed limit 2000 rpm and the gains from the bench ladder on a loaded 60AIM40F at 36 V.</span></label>
     <div class="wrap">
       <table class="regs" id="diff" hidden>
         <thead><tr><th>Reg</th><th>Name</th><th>Now</th><th>New</th><th>Why</th></tr></thead>
@@ -221,7 +226,7 @@ pre.log { max-width: none; height: 22rem; overflow: auto; margin: 0; font: 400 .
   <section class="tool" aria-labelledby="s-check">
     <h2 id="s-check">Power cycle and check<a class="hl" href="#s-check" aria-label="Copy link to this section"></a></h2>
     <p>The motor reads its input mode only at power-on, and a save is proven only by a power cycle. Switch the motor supply off, wait five seconds, switch it on, wait two seconds, then check. Leave the adapter plugged in.</p>
-    <p>The check finds the motor again (the last rate first), reads every register and runs the check the Flagship firmware runs on the motor. Ready means every line passes and the preset held through the power cycle.</p>
+    <p>The check finds the motor again (the last rate first), reads every register and runs the check the Flagship firmware runs on the motor. Ready means every line passes and the preset held through the power cycle. For OSSM stock it checks the address, Modbus control off, output on, the temperature range and the stock values.</p>
     <div class="btns"><button class="btn go" id="check" type="button">Check</button></div>
     <p id="check-state" class="state" role="status"></p>
     <ul class="run" id="ready"></ul>
@@ -239,7 +244,7 @@ pre.log { max-width: none; height: 22rem; overflow: auto; margin: 0; font: 400 .
 <li><a href="#s-find">Find the motor</a></li>
 <li><a href="#s-settings">Settings</a></li>
 <li><a href="#s-baud">Baud rate</a></li>
-<li><a href="#s-preset">OpenValence preset</a></li>
+<li><a href="#s-preset">Preset</a></li>
 <li><a href="#s-check">Power cycle and check</a></li>
 <li><a href="#s-log">Log</a></li>
 </ul></div></nav>
@@ -256,6 +261,6 @@ pre.log { max-width: none; height: 22rem; overflow: auto; margin: 0; font: 400 .
 </footer>
 <!-- /chrome:footer -->
 
-<script type="module" src="/guides/servo-setup/servo.js?v=7051a6f67c"></script>
+<script type="module" src="/guides/servo-setup/servo.js?v=2cc927acd5"></script>
 </body>
 </html>
