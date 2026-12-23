@@ -216,14 +216,33 @@
 
   <section aria-labelledby="s-firmware">
     <h2 class="xl" id="s-firmware">Firmware<a class="hl" href="#s-firmware" aria-label="Copy link to this section"></a></h2>
+    <p>Nucleus is the firmware that runs the machine. These are pre-release builds, so keep the <span class="nb">e-stop</span> in reach.</p>
     <ul class="platforms">
-      <li class="wide">
-        <div class="os"><svg class="ico" aria-hidden="true"><use href="/icons/ui.svg#chip"/></svg><div><h3 id="nucleus">Nucleus <span class="tag">not released</span><a class="hl" href="#nucleus" aria-label="Copy link to this section"></a></h3><small>for the OSSM Flagship PCB</small></div></div>
-        <p>No prebuilt images yet, and the PCB isn't for sale. To build it yourself, use ESP-IDF through PlatformIO; the steps are in the <a href="https://github.com/openvalence/Nucleus#build-and-flash">Nucleus README</a>.</p>
-        <p class="links"><a href="https://github.com/openvalence/Nucleus/releases">Nucleus releases</a></p>
+      <li data-fw="flagship">
+        <div class="os"><svg class="ico" aria-hidden="true"><use href="/icons/ui.svg#chip"/></svg><div><h3 id="nucleus">OSSM Flagship<a class="hl" href="#nucleus" aria-label="Copy link to this section"></a></h3><small>ESP32-P4 controller board. Pre-production, not for sale.</small></div></div>
+        <ul class="files">
+          <li><a class="dlbtn" data-fw-app href="https://github.com/openvalence/openvalence.github.io/releases/download/nucleus-p4-0.1.92/nucleus-p4-0.1.92-app.bin"><b>Nucleus <span data-fw-v>0.1.92</span><small>nucleus-p4-0.1.92-app.bin</small></b><small>1.6 MB</small></a></li>
+        </ul>
+        <p class="fine">Updates a Flagship on 0.1.85 or later over Wi-Fi.</p>
+        <p class="links"><a data-fw-notes href="https://github.com/openvalence/openvalence.github.io/releases/tag/nucleus-p4-0.1.92">Release notes and checksums</a> · <a href="/flash/#flagship">Flash over USB</a></p>
+      </li>
+      <li data-fw="barnacle">
+        <div class="os"><svg class="ico" aria-hidden="true"><use href="/icons/ui.svg#chip"/></svg><div><h3 id="nucleus-p4b">Barnacle<a class="hl" href="#nucleus-p4b" aria-label="Copy link to this section"></a></h3><small>Stamp-P4 on the OSSM R+D board</small></div></div>
+        <ul class="files">
+          <li><a class="dlbtn" data-fw-app href="https://github.com/openvalence/openvalence.github.io/releases/download/nucleus-p4b-0.1.92/nucleus-p4b-0.1.92-app.bin"><b>Nucleus <span data-fw-v>0.1.92</span><small>nucleus-p4b-0.1.92-app.bin</small></b><small>1.8 MB</small></a></li>
+        </ul>
+        <p class="fine">Updates a barnacle on 0.1.82 or later over Wi-Fi. PAIR is S2 on the R+D board.</p>
+        <p class="links"><a data-fw-notes href="https://github.com/openvalence/openvalence.github.io/releases/tag/nucleus-p4b-0.1.92">Release notes and checksums</a> · <a href="/flash/#barnacle">Flash over USB</a> · <a href="/guides/barnacle/">Build guide</a></p>
       </li>
     </ul>
-    <p class="mt">To write an image over USB from Chrome or Edge, use the <a href="/flash/">web flasher</a>.</p>
+    <h3 id="fw-update">Update over Wi-Fi<a class="hl" href="#fw-update" aria-label="Copy link to this section"></a></h3>
+    <ol>
+      <li>Download the file for your board.</li>
+      <li>Connect the installed Phosphor app to the machine over Wi-Fi. The web version and Bluetooth can't send firmware.</li>
+      <li>On the machine's System page, find the Firmware card. Press Choose .bin and pick the file.</li>
+      <li>Press Update, then double-press PAIR on the machine.</li>
+    </ol>
+    <p class="mt">A new board, or one on an older version, needs the <a href="/flash/">web flasher</a> in Chrome or Edge. It loads the files itself. To build from source, follow the <a href="https://github.com/openvalence/Nucleus#build-and-flash">Nucleus README</a>.</p>
   </section>
 
   <section class="band" aria-labelledby="s-nohw">
@@ -237,7 +256,7 @@
 
   <section class="aside" aria-labelledby="s-verify">
     <h2 id="s-verify">Verify your download<a class="hl" href="#s-verify" aria-label="Copy link to this section"></a></h2>
-    <p>Only download from <a href="https://github.com/openvalence">github.com/openvalence</a>. This site never hosts binaries. Compare your file against <a data-rel="sums" href="https://github.com/openvalence/Phosphor/releases/download/v0.1.678/SHA256SUMS.txt">SHA256SUMS.txt</a> with <code>sha256sum -c SHA256SUMS.txt</code> on Linux and macOS (<code>shasum -a 256</code>), or <code>Get-FileHash</code> in PowerShell.</p>
+    <p>Every download on this page comes from <a href="https://github.com/openvalence">github.com/openvalence</a>. The web flasher loads copies of the same firmware from this site. Compare a Phosphor file against <a data-rel="sums" href="https://github.com/openvalence/Phosphor/releases/download/v0.1.678/SHA256SUMS.txt">SHA256SUMS.txt</a> with <code>sha256sum -c SHA256SUMS.txt</code> on Linux and macOS (<code>shasum -a 256</code>), or <code>Get-FileHash</code> in PowerShell. Each firmware release has its own SHA256SUMS.txt.</p>
   </section>
 </main>
 
@@ -251,6 +270,23 @@
   <a href="/guides/">Guides</a>
 </footer>
 <!-- /chrome:footer -->
+
+<script type="module">
+// The newest firmware per board, picked as the web flasher picks it. The static links above are the
+// fallback and stay when the index is missing.
+import { releasesFor, newest } from '/flash/image.js';
+const index = await fetch('/flash/fw/index.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+for (const li of document.querySelectorAll('[data-fw]')) {
+  const r = newest(releasesFor(index, li.dataset.fw)), f = r?.files.find((x) => x.role === 'app');
+  if (!f) continue;
+  const base = 'https://github.com/openvalence/openvalence.github.io/releases/', a = li.querySelector('[data-fw-app]');
+  a.href = `${base}download/${r.tag}/${f.name}`;
+  a.querySelector('[data-fw-v]').textContent = r.version;
+  a.querySelector('b small').textContent = f.name;
+  a.querySelector('b + small').textContent = (f.size / 1048576).toFixed(1) + ' MB';
+  li.querySelector('[data-fw-notes]').href = `${base}tag/${r.tag}`;
+}
+</script>
 
 </body>
 </html>
